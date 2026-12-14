@@ -1,5 +1,16 @@
 /venv/
 /.idea/
-/__pycache__/
+__pycache__/
+*.py[cod]
 /.claude/
 /.codex/
+
+# Local credentials, private configurations and vendor data
+.env
+.env.*
+!.env.example
+*.local
+/data/
+*.dbn
+*.dbn.zst
+*.parquet

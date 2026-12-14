@@ -1,0 +1,6 @@
+# Small pilot request. Both dates are UTC, and end is exclusive.
+dataset = "XNAS.ITCH"
+schema = "ohlcv-1d"
+symbols = ["NVDA", "MSFT", "AAPL"]
+start = 2024-01-01
+end = 2024-02-01
