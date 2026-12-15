@@ -57,6 +57,25 @@ For source-only queries, use `sync_daily.snapshot(date, lag)` for diagnostics or
 
 Read [the v1 research protocol](FEATURE_PLAN.md) and its [feature definitions](config/feature_plan_v1.toml). After synchronization, run `.\venv\Scripts\python.exe feature_plan.py` to enumerate the proposed comparisons and check calendar support. This step uses metadata only and leaves the reserved period out. The output folder under `data/daily/plans/` contains the test registry and per-test calendar limits. A feasible count does not establish a predictive relationship.
 
+## Calculate discovery features
+
+Run `.\venv\Scripts\python.exe build_features.py` after generating the v1 registry. The offline engine uses plan `v1-4061e6d8d451`. It filters prices by the **target date** before loading them. Original futures end before January 2019. Bitcoin and XNAS ETFs end before January 2022. The ETF summary feed is excluded. No target labels or statistical tests are calculated.
+
+The engine computes each feature on scheduled regular source dates before joining to eligible NQ dates. It preserves missing positions and checks contract changes even on skipped weekends. Each rank compares with the latest 252 valid values in the previous 504 positions, excluding the current value. Ties receive half weight. Matched dates are Wednesdays through Fridays under the two-calendar-day lag.
+
+Each build writes a directory under `data/daily/features/v1-4061e6d8d451/` keyed by a digest of the engine, configuration, registry with discovery limits and filtered inputs.
+
+| File | Contents |
+| --- | --- |
+| `source_features.parquet` | All scheduled regular positions per test, raw values, ranks and buckets. Undefined windows and missing rank history remain separate. |
+| `discovery_pairs.parquet` | Same columns plus the exact NQ cutoff for matched observations. Join to the registry on `test_id`. |
+| `support.csv` | Per-test counts and the discovery screen of 30 per tail and five per tail per target weekday. |
+| `annual_support.csv` | Counts by target year for coverage and stability checks. |
+| `annual_ranges.csv` | Median one-bar log high/low range and median percentile by source year, before NQ alignment. The number of valid and ranked observations can differ during warm-up. |
+| `manifest.json` | Plan ID, input digest, exclusive discovery bounds and totals. |
+
+Use the annual summaries to check for volatility shifts. Ranks can remain elevated during a rapid change in volatility. The support screen measures sample size only. Keep the approved evaluation periods and inspect annual effects separately when testing associations later.
+
 ## Run the pilot in PowerShell
 
 Use Python 3.12 from the project root. For a fresh checkout, create the environment and install the dependencies once.
@@ -103,7 +122,7 @@ A completed request is skipped. If conversion fails, repeat the download command
 
 The pilot makes no session or corporate action adjustments. Counts alone cannot establish calendar completeness. Check gaps, splits, symbol changes and historical membership before interpreting any results.
 
-Include unexpected cross-market pairs alongside economically motivated ones. Apply the same sample size, uncertainty, multiple testing and stability checks to both. Compare each conditional probability with the baseline on the same eligible dates. Record unsuccessful experiments, validate chronologically and reserve a final untouched period. Choose the dates after checking coverage. Feature generation, models and trading are outside this first step.
+Include unexpected cross-market pairs alongside economically motivated ones. Apply the same sample size, uncertainty, multiple testing and stability checks to both. Compare each conditional probability with the baseline on the same eligible dates. Record unsuccessful experiments and validate chronologically. Original futures have a separate 2019–2021 direction check. All sources share 2022–2024 confirmation and a reserved January 2025 through November 2026 final period.
 
 ## Offline tests
 
