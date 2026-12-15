@@ -12,11 +12,12 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import databento as db
 import pyarrow.parquet as pq
 from dotenv import dotenv_values
+
+from staging import staging_directory
 
 ROOT = Path(__file__).resolve().parent
 
@@ -119,8 +120,7 @@ def download(request: dict, folder: Path, max_usd: Decimal) -> None:
         if raw.is_file() and parquet.is_file() and manifest.is_file():
             print("Already downloaded. No API call made.")
             return
-        with TemporaryDirectory(dir=folder) as temp:
-            stage = Path(temp)
+        with staging_directory(folder) as stage:
             if raw.is_file():
                 print("Rebuilding Parquet from local DBN. No API call made.")
             else:

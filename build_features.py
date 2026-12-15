@@ -3,12 +3,12 @@
 import hashlib
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import pandas as pd
 
 from feature_plan import CONFIG, KEY, PLAN, SYNC, enumerate_plan, read_toml
 from features import PRICES, calculate
+from staging import staging_directory
 
 PLAN_ID = "v1-4061e6d8d451"
 PLAN_SHA256 = "bffdf2c9af51223d345b773ab6c8df6643e3a9e1430d0cf70de9bd548c20ca2d"
@@ -136,9 +136,7 @@ def build(daily=SYNC.parent):
         if json.loads((output / "manifest.json").read_text(encoding="utf-8")) != manifest:
             raise ValueError(f"Different discovery results already exist at {output}")
     else:
-        with TemporaryDirectory(dir=parent) as tmp:
-            stage = Path(tmp) / "results"
-            stage.mkdir()
+        with staging_directory(parent) as stage:
             raw.to_parquet(stage / "source_features.parquet", index=False, compression="zstd")
             matched.to_parquet(stage / "discovery_pairs.parquet", index=False, compression="zstd")
             summary.to_csv(stage / "support.csv", index=False)

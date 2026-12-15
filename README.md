@@ -76,6 +76,18 @@ Each build writes a directory under `data/daily/features/v1-4061e6d8d451/` keyed
 
 Use the annual summaries to check for volatility shifts. Ranks can remain elevated during a rapid change in volatility. The support screen measures sample size only. Keep the approved evaluation periods and inspect annual effects separately when testing associations later.
 
+## Evaluate discovery associations
+
+Run `.\venv\Scripts\python.exe run_discovery.py` after the feature build. It checks the registry, feature coverage and lag, then reads NQ open and close only for the exact target dates required by the supported discovery tests. It has no option to run validation, confirmation or final evaluation. NQ dates in 2019–2021 are used for Bitcoin and ETF discovery only. They are shared market history, so a later direction check for the original futures should keep those hypotheses fixed.
+
+The command prints the output folder under `data/daily/discovery/`. Pass that path to `.\venv\Scripts\python.exe discovery_report.py <folder>` for a Markdown summary. The CSVs are the full record.
+
+- `results.csv` includes every registered slot. Rates are fractions. `delta_pp` is the high-minus-low difference in percentage points, weighting Wednesday, Thursday and Friday equally. The baseline uses all ranks on each test's matched dates, including the middle. Skipped tests count as p = 1 for Holm correction.
+- `weekday.csv` provides the denominators and bullish counts behind each rate. Weekday codes 2, 3 and 4 mean Wednesday, Thursday and Friday. `annual.csv` repeats the calculation by year. Rates with a missing weekday are undefined. Annual cells are descriptive and can be very small.
+- `directions.csv` records every discovery sign or exclusion. These signs are exploratory. Keep them fixed before evaluating later periods. `manifest.json` identifies the run, inputs and bootstrap settings.
+
+The engine applies the planned confirmation-style uncertainty checks to discovery as diagnostics. It draws 99,999 circular moving-block samples of four weeks, then repeats with eight weeks. All tests share each draw over the union of discovery calendar weeks, with absent observations left absent. Individual 95% percentile intervals are unadjusted. The two-sided p-values use centered bootstrap differences. Holm adjustment covers all 457 slots separately for each block length. Four weeks is primary. Do not select the better block length or interpret a discovery result as independent confirmation.
+
 ## Run the pilot in PowerShell
 
 Use Python 3.12 from the project root. For a fresh checkout, create the environment and install the dependencies once.
