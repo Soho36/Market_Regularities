@@ -1,0 +1,14 @@
+dataset = "GLBX.MDP3"
+schema = "ohlcv-1d"
+stype_in = "continuous"
+start = 2010-06-07
+end = 2026-12-01
+symbols = [
+    "NQ.v.0", "ES.v.0", "YM.v.0",              # Indices
+    "ZT.v.0", "ZN.v.0", "ZB.v.0",              # Rates
+    "CL.v.0", "NG.v.0",                        # Energy
+    "GC.v.0", "SI.v.0", "HG.v.0",              # Metals
+    "ZC.v.0", "ZW.v.0", "ZS.v.0",              # Grains
+    "LE.v.0", "HE.v.0",                        # Livestock
+    "6E.v.0", "6J.v.0", "6A.v.0", "6C.v.0",    # Currencies
+]

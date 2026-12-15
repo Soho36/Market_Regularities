@@ -102,6 +102,20 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.post.call_count, 1)
         self.assertFalse((self.folder / "bars.dbn.zst").exists())
 
+    def test_continuous_config_and_quote(self):
+        self.config.write_text(CONFIG + 'stype_in = "continuous"\n', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "continuous contract"):
+            download.read_request(self.config)
+        req = download.read_request(download.ROOT / "config" / "futures.toml")
+        self.assertIn("NQ.v.0", req["symbols"])
+        self.post.return_value = response(b"0.99")
+        download.quote(download.historical_client(), req)
+        self.assertEqual(self.post.call_args.kwargs["data"]["stype_in"], "continuous")
+
+    def test_explicit_raw_keeps_cache(self):
+        self.config.write_text(CONFIG + 'stype_in = "raw_symbol"\n', encoding="utf-8")
+        self.assertEqual(download.read_request(self.config), self.request)
+
     def test_download_and_repeat(self):
         payload = sample()
         self.post.side_effect = [response(b"0.01"), response(payload, stream=True)]

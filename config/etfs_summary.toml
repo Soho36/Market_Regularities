@@ -1,0 +1,11 @@
+# Independent consolidated daily comparison for the same funds.
+dataset = "EQUS.SUMMARY"
+schema = "ohlcv-1d"
+start = 2024-07-02
+end = 2026-12-01
+symbols = [
+    "QQQ", "SPY", "IWM", "EFA", "EEM",
+    "SMH", "KRE", "XLU", "VNQ",
+    "IEF", "TLT", "HYG", "LQD",
+    "UUP", "FXY", "GLD", "SLV", "USO", "UNG", "DBA",
+]

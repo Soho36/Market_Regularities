@@ -1,0 +1,7 @@
+# CME Bitcoin futures began trading on 2017-12-17 UTC.
+dataset = "GLBX.MDP3"
+schema = "ohlcv-1d"
+stype_in = "continuous"
+start = 2017-12-17
+end = 2026-12-01
+symbols = ["BTC.v.0"]

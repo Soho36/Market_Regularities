@@ -1,0 +1,77 @@
+# A fixed menu, not a parameter sweep. See FEATURE_PLAN.md for the definitions.
+version = "v1"
+target = "NQ.v.0"
+outcome = "close > open"
+lag_days = 2
+buffer_hours = 1
+history_values = 252
+history_limit = 504
+tail_fraction = 0.20
+minimum_per_tail = 30
+family_alpha = 0.05
+confirmation_start = 2022-01-01
+holdout_start = 2025-01-01
+holdout_end_exclusive = 2026-12-01
+planned_tests = 457
+
+# The existing source TOMLs supply the symbol lists, independently of coverage.
+[sources.futures]
+scope = "full"
+discovery_end_exclusive = 2019-01-01
+
+[sources.bitcoin]
+scope = "full"
+discovery_end_exclusive = 2022-01-01
+
+[sources.etfs]
+scope = "single_bar"
+discovery_end_exclusive = 2022-01-01
+
+# Extra bars precede the w positions. Momentum needs the initial close.
+[features.log_return]
+family = "momentum"
+windows = [1, 3, 5, 10, 20]
+extra_bars = 1
+formula = "ln(C[t] / C[t-w])"
+
+[features.mean_range]
+family = "volatility"
+windows = [1, 5, 20]
+formula = "mean(ln(H[i] / L[i]), i=t-w+1..t)"
+
+[features.body]
+family = "candle"
+windows = [1]
+formula = "abs(C[t] - O[t]) / (H[t] - L[t])"
+
+[features.upper_wick]
+family = "candle"
+windows = [1]
+formula = "(H[t] - max(O[t], C[t])) / (H[t] - L[t])"
+
+[features.lower_wick]
+family = "candle"
+windows = [1]
+formula = "(min(O[t], C[t]) - L[t]) / (H[t] - L[t])"
+
+[features.close_location]
+family = "candle"
+windows = [1]
+formula = "(C[t] - L[t]) / (H[t] - L[t])"
+
+[features.channel_position]
+family = "structure"
+windows = [5, 20]
+extra_bars = 1
+formula = "(C[t] - min(L[t-w:t])) / (max(H[t-w:t]) - min(L[t-w:t]))"
+
+[features.mean_distance]
+family = "structure"
+windows = [5, 20]
+extra_bars = 1
+formula = "C[t] / mean(C[t-w:t]) - 1"
+
+[features.signed_streak]
+family = "consecutive"
+windows = [5]
+formula = "signed length of the trailing run of equal sign(C-O) in the last w bars"

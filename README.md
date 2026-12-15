@@ -2,7 +2,60 @@
 
 We want to measure how often a market outcome occurs after an observable condition and compare that frequency with the baseline over the same eligible dates. The first proposed question is whether information available before a Nasdaq session helps predict a close above that session's open.
 
-This first step collects historical bars. The three stocks in [config/daily.toml](config/daily.toml) are a small download test. The Nasdaq instrument, session definition and research universe remain open decisions.
+Our first target is whether Nasdaq-100 futures (NQ) close above their open on a UTC calendar day. The forecast cutoff is 00:00 UTC at the start of that day. The three stocks in [config/daily.toml](config/daily.toml) remain a separate download test.
+
+## Daily universe
+
+The initial data ends on November 30, 2026. Each file uses an exclusive end date of December 1.
+
+| Request | Feed | Start | Purpose |
+| --- | --- | --- | --- |
+| [Futures](config/futures.toml) | GLBX.MDP3 | 2010-06-07 | 20 markets across indices, rates, energy, metals, grains, livestock and currencies |
+| [Bitcoin](config/bitcoin.toml) | GLBX.MDP3 | 2017-12-17 | CME Bitcoin futures from [launch](https://www.cmegroup.com/notices/ser/2017/12/SER-8051R.html) |
+| [ETFs](config/etfs.toml) | XNAS.ITCH | 2018-05-01 | 20 funds traded on Nasdaq |
+| [ETF summaries](config/etfs_summary.toml) | EQUS.SUMMARY | 2024-07-02 | The same 20 funds on a separate consolidated feed |
+
+Use the commands below with `--config config/futures.toml` or another file from the table. After all four downloads, run the audit once with `--refresh-conditions` to fetch quality metadata. Subsequent audits can run offline.
+
+```powershell
+.\venv\Scripts\python.exe audit_daily.py --refresh-conditions
+.\venv\Scripts\python.exe audit_daily.py
+```
+
+Open `data/daily/coverage.html` for the grouped map or `data/daily/coverage.csv` for the underlying counts. The audit compares each Parquet file with its original DBN, checks symbols, date bounds and duplicate keys, and saves a separate annotated Parquet file for each request in `data/daily/`. Keep the feed identifier when comparing ETF sources. The [summary feed](https://databento.com/docs/datasets/equs-summary) uses the final 20:15 ET publication, including post-market volume.
+
+- `condition` reports feed-wide date quality. A degraded date warrants review even if an individual bar passes basic price and volume checks (`bar_valid`).
+- [Continuous futures](https://databento.com/docs/conventions/symbology) use `stype_in = "continuous"` and `.v.0` for the top contract by previous-day volume. Prices remain unadjusted. `contract_changed` marks every instrument ID switch, including switches back.
+- `return_from_prev_bar` is the fractional close-to-close change between consecutive observations for the same futures symbol. It is missing at a switch, at the first bar, or if either endpoint has a quality warning, invalid bar or nonpositive close. A gap can span multiple dates. Break longer return windows at every excluded transition. ETF returns await corporate action checks.
+
+## Synchronize the daily research calendar
+
+After the audit, run the following offline from the project root. Rebuild whenever the input files change.
+
+```powershell
+.\venv\Scripts\python.exe sync_daily.py build
+.\venv\Scripts\python.exe sync_daily.py show 2024-07-10 --lag 2
+.\venv\Scripts\python.exe sync_daily.py show 2024-07-09 --latest
+```
+
+The calendar includes every UTC date between the first and last observed NQ dates. An ordinary bar labelled Monday covers Monday 00:00 UTC up to Tuesday 00:00 UTC, end exclusive. [Databento](https://databento.com/docs/schemas/ohlcv) labels it with the beginning of that interval. The engine requires modeled availability **strictly before** the cutoff. By default it adds a one-hour buffer after the interval ends. For EQUS.SUMMARY the separate clock uses the approximate 20:15 New York publication on the labelled date plus the buffer, including daylight saving changes. These are assumptions for a historical study. The files cannot establish contemporaneous delivery, past revisions, or when later quality assessments became known. The build option `--buffer-hours` changes the margin and regenerates the tables.
+
+Lag means exact calendar days, including weekends. At Wednesday midnight Monday is usable under this model, and Tuesday is pending. Lag 1 is diagnostic only. Lag 2 is the initial study and lag 3 includes Friday to Monday. Keep lags separate. A missing observation stays missing. The latest lookup reports age and warnings for inspection only. It never substitutes older prices.
+
+| Output under `data/daily/sync/` | Use |
+| --- | --- |
+| `nq_calendar.csv` | All target dates, including missing NQ bars, weekend dates and session flags |
+| `source_calendar.parquet` | Per-feed and per-symbol source dates, modeled times, status and calendar name. Includes three days of leading padding. |
+| `lag1.parquet`, `lag2.parquet`, `lag3.parquet` | Exact source-to-cutoff matches with separate source and target diagnostics |
+| `coverage.csv` | Date counts, eligible pairs and primary pairs by feed, symbol, lag and cohort |
+
+Use `primary_pair` for the regular-weekday sample. Both observations must exist, pass basic checks, have available feed quality and avoid a contract switch. `eligible_pair` also allows weekend and special-session studies. Inspect both day types when flags overlap. [Exchange calendar](https://pandas-market-calendars.readthedocs.io/en/latest/) flags describe the session with the same date, not the precise hours of a UTC candle. A closed date can contain an evening reopening. Weekend takes priority, including for Bitcoin. No bars are merged, imputed or deleted.
+
+For source-only queries, use `sync_daily.snapshot(date, lag)` for diagnostics or `sync_daily.predictors(date, lag)` for eligible regular source OHLCV. Pass a Python `datetime.date` and optionally `source_type="weekend"` to the latter for a separate experiment. It does not filter on the target outcome or availability. Treat target status, pair eligibility and retrospective quality flags as sample diagnostics only. Never feed them to a prediction model. The calendar build reads no prices or labels and does not choose a train/test split.
+
+## Plan feature experiments before measuring outcomes
+
+Read [the v1 research protocol](FEATURE_PLAN.md) and its [feature definitions](config/feature_plan_v1.toml). After synchronization, run `.\venv\Scripts\python.exe feature_plan.py` to enumerate the proposed comparisons and check calendar support. This step uses metadata only and leaves the reserved period out. The output folder under `data/daily/plans/` contains the test registry and per-test calendar limits. A feasible count does not establish a predictive relationship.
 
 ## Run the pilot in PowerShell
 
@@ -31,7 +84,7 @@ py -3.12 -m venv venv
 .\venv\Scripts\python.exe download.py download --max-usd 0.01
 ```
 
-To change symbols or dates, edit the TOML file or supply `--config config/my-request.local` to each command. Use unquoted ISO dates, an explicit list of raw symbols and either `ohlcv-1d` or `ohlcv-1h`. One configuration produces one multi-symbol [historical request](https://databento.com/docs/api-historical/timeseries/timeseries-get-range).
+To change symbols or dates, edit the TOML file or supply `--config config/my-request.local` to each command. Use unquoted ISO dates, explicit symbols (raw by default) and either `ohlcv-1d` or `ohlcv-1h`. One configuration produces one multi-symbol [historical request](https://databento.com/docs/api-historical/timeseries/timeseries-get-range).
 
 ## Output and reruns
 
@@ -48,9 +101,9 @@ A completed request is skipped. If conversion fails, repeat the download command
 
 ## Research boundaries
 
-[Databento daily bars](https://databento.com/docs/schemas/ohlcv) follow UTC dates. The pilot makes no session or corporate action adjustments. Counts alone cannot establish calendar completeness. Before research, define the target instrument, session, decision time and data availability. Check duplicates, gaps, splits, symbol changes and historical membership.
+The pilot makes no session or corporate action adjustments. Counts alone cannot establish calendar completeness. Check gaps, splits, symbol changes and historical membership before interpreting any results.
 
-Start with descriptive conditional probabilities. Record unsuccessful experiments, account for multiple testing, validate chronologically and reserve a final untouched period. Choose the dates after checking coverage. Feature generation, models and trading are outside this first step.
+Include unexpected cross-market pairs alongside economically motivated ones. Apply the same sample size, uncertainty, multiple testing and stability checks to both. Compare each conditional probability with the baseline on the same eligible dates. Record unsuccessful experiments, validate chronologically and reserve a final untouched period. Choose the dates after checking coverage. Feature generation, models and trading are outside this first step.
 
 ## Offline tests
 

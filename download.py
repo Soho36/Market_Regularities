@@ -24,8 +24,13 @@ ROOT = Path(__file__).resolve().parent
 def read_request(path: Path) -> dict:
     with path.open("rb") as file:
         request = tomllib.load(file)
-    if request.keys() != {"dataset", "schema", "symbols", "start", "end"}:
-        raise ValueError("Config must contain exactly dataset, schema, symbols, start and end.")
+    if request.keys() - {"stype_in"} != {"dataset", "schema", "symbols", "start", "end"}:
+        raise ValueError("Expected dataset, schema, symbols, start, end and optional stype_in.")
+    stype = request.get("stype_in", "raw_symbol")
+    if stype == "raw_symbol":
+        request.pop("stype_in", None)  # Keep the original raw-symbol cache keys.
+    elif stype != "continuous":
+        raise ValueError("Choose raw_symbol or continuous for stype_in.")
     dataset = request["dataset"]
     if not isinstance(dataset, str) or not re.fullmatch(r"[A-Z0-9]+\.[A-Z0-9]+", dataset):
         raise ValueError("Expected a Databento dataset code such as XNAS.ITCH.")
@@ -40,11 +45,13 @@ def read_request(path: Path) -> dict:
 
     symbols = request["symbols"]
     if not isinstance(symbols, list) or not 1 <= len(symbols) <= 2000:
-        raise ValueError("Supply a list of 1 to 2,000 raw symbols.")
+        raise ValueError("Supply a list of 1 to 2,000 symbols.")
     for symbol in symbols:
         if (not isinstance(symbol, str) or not symbol.strip() or symbol != symbol.strip()
                 or "," in symbol or symbol.upper() == "ALL_SYMBOLS"):
             raise ValueError("Use explicit symbols, one per list entry.")
+        if stype == "continuous" and not re.fullmatch(r"[A-Z0-9]+\.[cnv]\.\d+", symbol):
+            raise ValueError("Expected a continuous contract such as NQ.v.0.")
     if len(set(symbols)) != len(symbols):
         raise ValueError("Duplicate symbols in config.")
     request["symbols"] = sorted(symbols)
