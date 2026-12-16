@@ -4,6 +4,23 @@ We want to measure how often a market outcome occurs after an observable conditi
 
 Our first target is whether Nasdaq-100 futures (NQ) close above their open on a UTC calendar day. The forecast cutoff is 00:00 UTC at the start of that day. The three stocks in [config/daily.toml](config/daily.toml) remain a separate download test.
 
+## Cash-session discovery (v2)
+
+[The frozen v2 design](RESEARCH_PROTOCOL_V2.md) asks whether a ranked observation from the previous weekday improves forecasts of the next NQ 09:30–16:00 New York return, normalized by past volatility. It reuses v1 daily inputs and the registry. Run the daily audit, synchronization and planning steps below first. No additional downloads are needed if the original uncompressed GLBX.MDP3 NQ.FUT minute DBN and adjacent `condition.json` are already local.
+
+Run the following offline commands from the repository root. Replace the three placeholders with the local DBN path and the directories printed by the audit and discovery commands.
+
+```powershell
+.\venv\Scripts\python.exe nq_sessions.py "<archive.dbn>"
+.\venv\Scripts\python.exe simulate_power.py
+.\venv\Scripts\python.exe run_v2.py "<sessions-folder>"
+.\venv\Scripts\python.exe v2_report.py "<discovery-folder>"
+```
+
+Under `data/v2/`, the audit saves a contract and exclusion log plus one row per scheduled full session. The simulation saves rejection frequencies and Monte Carlo standard errors. Each discovery folder includes an offline `REPORT.html`, the protocol, simulation, audit summary, calendar, matched ranks, all test decisions, annual forecast comparisons and unconditional decile summaries on matched dates. The daily source ranks use the v1 formulas. The calendar stores an overlapping target history per source group for trailing controls. Use the matched rows to identify evaluated dates. Coverage exclusions and pre-forecast warm-up mean that forecast counts are smaller than regression counts.
+
+The report is exploratory. The original futures stop before 2019 and Bitcoin before 2022. All readers exclude later prices from analysis. The audit requires an uncompressed, chronologically ordered DBN v3 file with minute records, UTC timestamps and dated symbol mappings. It checks contract IDs against the existing daily archive only after selecting the previous session's volume leader.
+
 ## Daily universe
 
 The initial data ends on November 30, 2026. Each file uses an exclusive end date of December 1.
