@@ -1,0 +1,28 @@
+{
+  "frozen_at_utc": "2026-12-21T11:58:26.178783+00:00",
+  "inputs": {
+    "horizon": 5,
+    "tests": 18,
+    "files": {
+      "V3_POWER_PLAN.md": "9289ebb99375372ede4febe0e531cd0a406bf07915661bbf57003f40e94729a5",
+      "v3_design.py": "78b6ab6e1387a829105708b34bebc6a6423c9c05d5ce5a96bec95bf27094e42d",
+      "v3_power.py": "21d325de03e7a467284998d9e7322953f1139dd3bd64355fc15aff7b398b566a",
+      "v3_features.py": "99cd8c4a1d6090fc741d330f7ab94e6d6b59d0646a81ec65003a35b44c499aa6",
+      "v3_audit.py": "ad1c93fc6938829a66a0fac4f702c7724efe1a508c7fbea3800c1b101aa31200",
+      "features.py": "7c1ebc28ef0cc1158f0dc6d1f99f20e89a0a6fdfd0608987bd35e893fd152868",
+      "v2_stats.py": "8e82019f42cfe4f91549ab0c0acf36ca1cd1aeaeb83035be614b84672ffe6181",
+      "requirements.txt": "16b2b81a9efc159b475a947ee315a4190db34cf8c2e12062b9bef653bbfb2335",
+      "nq_sessions.py": "d22ff9df83cb49cd09b7d2aabb7f0faac258b4e85791e8e69df6f2c881092918",
+      "discovery_stats.py": "7d56573b9bffb9d83fd2a546223199195aff18da104494b00ed28b1c0c49d6cb",
+      "staging.py": "6730e165bdd48ac61ac51229ad07d9fc889d475d4bd3cd6fe1981868b64edddc",
+      "run_v3.py": "a0c7489e73e0bf937661eee361979062923cc0b1228a6dd9f48e62aa099bf62f",
+      "RESEARCH_PROTOCOL_V3.md": "1cb390fc492e33d3e018004669c91c2e8e9d235711bd1c2d1a114d6dc4cba5b3"
+    },
+    "power_manifest": "8c228c73e7fd5857bab42f8dcc58ccc461f9f57ed08744eaf5cb8b10203b5555",
+    "audit": {
+      "manifest.json": "e6721d248a072dce0336f515283947bf2f16e27093242830c32df7e4dd3456ba",
+      "minutes.parquet": "044f6bf53deae36cb26c92fa4c05c0052fc6073a6adb820c6c0c6f1499166ce6",
+      "audit.csv": "44c7b477445130af21b3a6b07defbc761011d1208ebdec982ee3b55efe14283f"
+    }
+  }
+}

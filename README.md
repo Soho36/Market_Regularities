@@ -4,6 +4,23 @@ We want to measure how often a market outcome occurs after an observable conditi
 
 Our first target is whether Nasdaq-100 futures (NQ) close above their open on a UTC calendar day. The forecast cutoff is 00:00 UTC at the start of that day. The three stocks in [config/daily.toml](config/daily.toml) remain a separate download test.
 
+## Five-minute NQ discovery (v3)
+
+The [power plan](V3_POWER_PLAN.md) compares 5-, 15-, 30- and 60-minute forecasts with simulated outcomes. The [frozen protocol](RESEARCH_PROTOCOL_V3.md) and [input and code hashes](v3_discovery.lock.json) fix a five-minute NQ target and 18 tests across ES, YM and RTY. Each test adds one 15-minute observation to a baseline built from NQ itself, time of day and weekday. The last predictor minute ends five minutes before the forecast.
+
+V3 uses full Nasdaq sessions from June 7, 2010 through December 31, 2018 only. Annual forecasts train on earlier years within discovery. Later periods require a separate protocol. Full-session quality screening can exclude interrupted days. Overlapping predictor windows make adjacent observations dependent.
+
+Run offline with the existing local minute archives. Supply the root containing the four paths listed in `v3_audit.SOURCES`. The uncompressed parent DBNs require adjacent `condition.json` files. ES uses the sorted UTC CSV and the project's existing `data/conditions/GLBX.MDP3.json`. All archives must extend past the discovery boundary. The reader stops at that boundary. The NQ session aggregates must match the pinned V2 discovery history.
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '3'
+.\venv\Scripts\python.exe v3_audit.py "<archive-root>"
+.\venv\Scripts\python.exe v3_power.py "data/v3/audit-54df9958231b"
+.\venv\Scripts\python.exe run_v3.py "data/v3/audit-54df9958231b" "data/v3/power-8c228c73e7fd"
+```
+
+Check the printed audit and power folders against these pinned IDs. Discovery verifies their contents before reading the calendar. Changes to source data, the locked analysis or numerical libraries can change the hashes. Preserve the existing lock if a rerun differs. The audit saves accepted minutes, contract choices and exclusions. Power saves all four calendars and the simulation table. Each discovery directory under `data/v3/` contains a self-contained `REPORT.html`, coverage, results for all 18 tests, annual comparisons, the power table and the frozen rules. No download or API key is needed.
+
 ## Cash-session discovery (v2)
 
 [The frozen v2 design](RESEARCH_PROTOCOL_V2.md) asks whether a ranked observation from the previous weekday improves forecasts of the next NQ 09:30–16:00 New York return, normalized by past volatility. It reuses v1 daily inputs and the registry. Run the daily audit, synchronization and planning steps below first. No additional downloads are needed if the original uncompressed GLBX.MDP3 NQ.FUT minute DBN and adjacent `condition.json` are already local.
