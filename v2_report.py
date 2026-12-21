@@ -34,6 +34,7 @@ def render(folder):
     data = pd.read_csv(folder / "results.csv")
     annual = pd.read_csv(folder / "forecast_years.csv")
     power = pd.read_csv(folder / "power.csv")
+    calibration = pd.read_csv(folder / "calibration.csv")
     audit = meta["audit"]
     if meta["stage"] != "discovery" or len(data) != meta["tests"]:
         raise ValueError("Expected a complete discovery run")
@@ -61,9 +62,13 @@ def render(folder):
 
     power = power[["dates", "slope", "single", "first_of_three"]].rename(columns={
         "dates":"Dates", "slope":"True slope", "single":"Single test", "first_of_three":"First of three"})
+    calibration = calibration[["check", "dates", "lags", "level", "normal", "calibrated", "se"]].rename(
+        columns={"check":"Check", "dates":"Dates", "lags":"Lags", "level":"Level", "normal":"Normal p",
+                 "calibrated":"Calibrated p", "se":"Standard error"})
+    rates = {k:"{:.2%}".format for k in ["Level", "Normal p", "Calibrated p", "Standard error"]}
     full = ["p_4w", "holm_4w", "holm_8w", "decision"]
     links = " ".join(f'<a href="{name}">{name}</a>' for name in
-                     ["results.csv", "forecast_years.csv", "deciles.csv", "power.csv",
+                     ["results.csv", "forecast_years.csv", "deciles.csv", "power.csv", "calibration.csv",
                       "RESEARCH_PROTOCOL_V2.md", "manifest.json"])
     body = f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -104,9 +109,16 @@ Missing minutes can exclude volatile periods. The source is the previous weekday
 for Monday predictions. The original 20 futures end in 2018. ETFs are excluded.</p>
 <h2>How often could a small effect be detected?</h2>
 <p>5,000 synthetic panels per sample size. Each cell gives the fraction crossing a two-sided threshold.
-The zero row measures false positives. Compare it with 5% for one test and 1.67% for the first of three.
-The higher observed rates suggest optimistic p-values. The simulations simplify the controls and missingness.</p>
+The zero row measures false positives against 5% for one test and 1.67% for the first of three.
+Thresholds use the calibrated reference from protocol amendment 1. The simulations simplify the
+controls and missingness.</p>
 {table(power, {"Single test":"{:.2%}".format, "First of three":"{:.2%}".format})}
+<h2>How often do p-values flag nothing?</h2>
+<p>Each row is the share of true-zero cases with a p-value at or below the level. Synthetic rows use
+60,000 panels. Placebo rows pair each original-futures rank with NQ outcomes moved to other discovery
+dates, which breaks any link while keeping real tails and persistence. Calibrated p-values are used for
+all decisions. Normal p-values are shown for comparison.</p>
+{table(calibration, rates)}
 <details><summary>All registered tests and decisions</summary>{summary(data, full)}</details>
 <h2>Local files</h2>{links}</body></html>"""
     (folder / "REPORT.html").write_text(body, encoding="utf-8")

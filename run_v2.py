@@ -18,6 +18,19 @@ HERE = Path(__file__).resolve().parent
 PROTOCOL = HERE / "RESEARCH_PROTOCOL_V2.md"
 
 
+def supported(sample):
+    """At least 250 matched dates and 25 of each weekday."""
+    counts = sample.day.dt.day_of_week.value_counts().reindex(range(5), fill_value=0)
+    return len(sample) >= 250 and counts.min() >= 25, counts
+
+
+def design(sample):
+    """Baseline terms, centered uniform rank, scaled outcome and calendar-week index."""
+    monday = sample.day - pd.to_timedelta(sample.day.dt.day_of_week, unit="D")
+    return (sample[BASE].to_numpy(float), (sample.percentile.to_numpy() - .5) * np.sqrt(12),
+            sample.target.to_numpy(), (monday - monday.min()).dt.days.to_numpy() // 7)
+
+
 def screen(results, pairs):
     """Apply the predeclared review rules without looking at any subsequent period."""
     ranked = results.sort_values(["gain_pct", "test_id"], ascending=[False, True])
@@ -63,25 +76,20 @@ def evaluate(tests, pairs):
     rows, annual = [], []
     for t in tests.itertuples():
         sample = groups.get(t.test_id, pairs.iloc[:0])
-        days = sample.day.dt
-        counts = days.day_of_week.value_counts().reindex(range(5), fill_value=0)
+        enough, counts = supported(sample)
         row = dict(test_id=t.test_id, source=t.source, symbol=t.symbol, feature=t.feature,
                    window=t.window, n=len(sample), **dict(zip(("mon", "tue", "wed", "thu", "fri"), counts)))
         rows.append(row)
-        if len(sample) < 250 or counts.min() < 25:
+        if not enough:
             row["status"] = "insufficient_support"
             continue
-        base = sample[BASE].to_numpy(float)
-        x = (sample.percentile.to_numpy() - .5) * np.sqrt(12)
-        y = sample.target.to_numpy()
-        monday = sample.day - pd.to_timedelta(days.day_of_week, unit="D")
-        weeks = (monday - monday.min()).dt.days.to_numpy() // 7
+        base, x, y, weeks = design(sample)
         try:
             stats = fit(base, x, y, weeks)
         except ValueError as exc:
             row["status"] = str(exc)
             continue
-        folds = forecasts(base, x, y, days.year.to_numpy())
+        folds = forecasts(base, x, y, sample.day.dt.year.to_numpy())
         annual.extend(dict(test_id=t.test_id, **f) for f in folds)
         ref = sum(f["baseline_sse"] for f in folds)
         ext = sum(f["extended_sse"] for f in folds)
@@ -104,10 +112,11 @@ def evaluate(tests, pairs):
 def run(folder):
     digest = hashlib.sha256()
     for name in (PROTOCOL.name, "nq_sessions.py", "v2_calendar.py", "features.py", "v2_stats.py",
-                 "discovery_stats.py", "run_v2.py", "simulate_power.py"):
+                 "discovery_stats.py", "run_v2.py", "simulate_power.py", "calibration_v2.py"):
         digest.update((HERE / name).read_text(encoding="utf-8").encode())
     power = (ROOT / "power.csv").read_bytes()
-    digest.update(power)
+    calibration = (ROOT / "calibration.csv").read_bytes()
+    digest.update(power + calibration)
     audit = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     digest.update(audit["digest"].encode())
     tests, calendar, pairs = build_calendar(folder)
@@ -134,6 +143,7 @@ def run(folder):
                 stage / "matches.parquet", index=False)
             (stage / PROTOCOL.name).write_bytes(PROTOCOL.read_bytes())
             (stage / "power.csv").write_bytes(power)
+            (stage / "calibration.csv").write_bytes(calibration)
             (stage / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
             stage.rename(output)
     print(json.dumps(manifest, indent=2), output)

@@ -1,13 +1,17 @@
 import unittest
+from math import atan, erfc, pi, sqrt
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from nq_sessions import choose
+from calibration_v2 import placebo, summarize
+from direction_v2 import build, check
+from nq_sessions import STOP, choose
 from run_v2 import screen
 from simulate_power import simulate
 from v2_calendar import BASE, ENDS, align, targets
-from v2_stats import fit, forecasts
+from v2_stats import critical, fit, fixed_b, forecasts, pvalue, student_p
 
 
 def sessions():
@@ -108,7 +112,89 @@ class RegressionTests(unittest.TestCase):
                                                  "redundant_or_low_overlap", "provisional",
                                                  "provisional", "cap"])
 
+    def test_calibrated_is_more_conservative(self):
+        model = fit(self.base, self.x, self.y, np.arange(600)//5)
+        for lag in (4, 8):
+            self.assertGreater(model[f"p_{lag}w"], model[f"p_{lag}w_normal"])
+        half = (model["hi"] - model["lo"]) / 2
+        self.assertAlmostEqual(half, critical(.05, model["weeks"], 4) * model["se_4w"])
+        self.assertGreater(half, 1.96 * model["se_4w"])
+
     def test_simulation_is_seeded(self):
         a = simulate(100, reps=50)
         pd.testing.assert_frame_equal(a, simulate(100, reps=50))
         self.assertTrue(a.first_of_three.le(a.single).all())
+
+
+class CalibrationTests(unittest.TestCase):
+    def test_student_tail_closed_forms(self):
+        for t in (.3, 1, 2.5, 10, 300):
+            self.assertAlmostEqual(student_p(t, 1), 1 - 2/pi*atan(t), places=12)
+            self.assertAlmostEqual(student_p(t, 2), 1 - t/sqrt(2 + t*t), places=12)
+        for t in (1.96, 3.8, 5):
+            self.assertAlmostEqual(student_p(t, 1e8) / erfc(t/sqrt(2)), 1, places=5)
+
+    def test_fixed_b_reference(self):
+        # Kiefer and Vogelsang (2005) Bartlett 97.5% polynomial in b = (lags + 1) / weeks.
+        for weeks, lags in [(100, 4), (150, 4), (320, 4), (156, 8)]:
+            b = (lags + 1) / weeks
+            published = 1.96 + 2.9694*b + .4160*b*b - .5324*b**3
+            self.assertAlmostEqual(critical(.05, weeks, lags), published, delta=.01)
+            self.assertAlmostEqual(pvalue(critical(.01, weeks, lags), weeks, lags), .01, places=9)
+        mean, df = fixed_b(10**7, 4)
+        self.assertAlmostEqual(mean, 1, places=5)
+        self.assertGreater(df, 10**6)
+
+    def test_placebo_breaks_alignment(self):
+        rng = np.random.default_rng(5)
+        days = pd.bdate_range("2012-01-02", periods=400, tz="UTC")
+        rows = []
+        for name in ("v2/GLBX.MDP3/AA.v.0/log_return/1", "v2/GLBX.MDP3/BB.v.0/body/1"):
+            pct = rng.random(len(days))
+            frame = pd.DataFrame(dict(test_id=name, day=days, percentile=pct,
+                                      target=4*(pct - .5) + rng.normal(size=len(days)),
+                                      constant=1., last=rng.normal(size=len(days)),
+                                      five=rng.normal(size=len(days)), range=rng.random(len(days)),
+                                      body=rng.uniform(-1, 1, len(days)), log_scale=rng.normal(size=len(days))))
+            for i, column in enumerate(BASE[1:5], 1):
+                frame[column] = (days.day_of_week == i).astype(float)
+            rows.append(frame)
+        pairs = pd.concat(rows, ignore_index=True)
+        tests = pd.DataFrame(dict(test_id=pairs.test_id.unique(), source="futures"))
+        trials = placebo(tests, pairs, shifts=4)
+        self.assertEqual(len(trials), 8)
+        self.assertTrue(trials.calibrated_4.gt(.001).all())
+        table = pd.DataFrame(summarize(trials))
+        self.assertEqual(len(table), 8)
+        self.assertTrue(table.calibrated.le(table.normal).all())
+
+
+class DirectionTests(unittest.TestCase):
+    def test_decisions(self):
+        rng = np.random.default_rng(11)
+        days = pd.bdate_range("2014-01-01", "2019-12-31", tz="UTC")
+        frames = []
+        for name, late in (("keep", .5), ("flip", -.5), ("thin", .5)):
+            pct = rng.random(len(days))
+            frame = pd.DataFrame(dict(test_id=name, day=days, percentile=pct,
+                                      target=np.where(days.year >= 2018, late, .5) * (pct - .5) * sqrt(12)
+                                      + rng.normal(size=len(days)), constant=1.,
+                                      last=rng.normal(size=len(days)), five=rng.normal(size=len(days)),
+                                      range=rng.random(len(days)), body=rng.uniform(-1, 1, len(days)),
+                                      log_scale=rng.normal(size=len(days))))
+            for i, column in enumerate(BASE[1:5], 1):
+                frame[column] = (days.day_of_week == i).astype(float)
+            if name == "thin":
+                frame = frame[frame.day.dt.year.lt(2018) | (frame.index % 5 == 0)]
+            frames.append(frame)
+        pairs = pd.concat(frames, ignore_index=True)
+        leads = pd.DataFrame(dict(test_id=["keep", "flip", "thin"], slope=.4))
+        start, end = pd.Timestamp("2018-01-01", tz="UTC"), pd.Timestamp("2020-01-01", tz="UTC")
+        table, years = check(leads, pairs, start, end)
+        self.assertEqual(table.decision.tolist(), ["survives", "sign_flip", "insufficient_support"])
+        self.assertEqual(sorted(years.year.unique()), [2018, 2019])
+        self.assertTrue(years.training.ge(1000).all())
+
+    def test_later_stages_stay_closed(self):
+        with self.assertRaises(ValueError):
+            build(Path("."), [], STOP + pd.Timedelta(days=1))

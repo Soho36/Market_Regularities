@@ -13,13 +13,20 @@ Run the following offline commands from the repository root. Replace the three p
 ```powershell
 .\venv\Scripts\python.exe nq_sessions.py "<archive.dbn>"
 .\venv\Scripts\python.exe simulate_power.py
+.\venv\Scripts\python.exe calibration_v2.py "<sessions-folder>"
 .\venv\Scripts\python.exe run_v2.py "<sessions-folder>"
 .\venv\Scripts\python.exe v2_report.py "<discovery-folder>"
 ```
 
-Under `data/v2/`, the audit saves a contract and exclusion log plus one row per scheduled full session. The simulation saves rejection frequencies and Monte Carlo standard errors. Each discovery folder includes an offline `REPORT.html`, the protocol, simulation, audit summary, calendar, matched ranks, all test decisions, annual forecast comparisons and unconditional decile summaries on matched dates. The daily source ranks use the v1 formulas. The calendar stores an overlapping target history per source group for trailing controls. Use the matched rows to identify evaluated dates. Coverage exclusions and pre-forecast warm-up mean that forecast counts are smaller than regression counts.
+Under `data/v2/`, the audit saves a contract and exclusion log plus one row per scheduled full session. The simulation saves rejection frequencies and Monte Carlo standard errors. The calibration check saves false-positive rates for synthetic panels and for discovery ranks paired with shifted NQ outcomes. Each discovery folder includes an offline `REPORT.html`, the protocol, simulation, audit summary, calendar, matched ranks, all test decisions, annual forecast comparisons and unconditional decile summaries on matched dates. The daily source ranks use the v1 formulas. The calendar stores an overlapping target history per source group for trailing controls. Use the matched rows to identify evaluated dates. Coverage exclusions and pre-forecast warm-up mean that forecast counts are smaller than regression counts.
 
-The report is exploratory. The original futures stop before 2019 and Bitcoin before 2022. All readers exclude later prices from analysis. The audit requires an uncompressed, chronologically ordered DBN v3 file with minute records, UTC timestamps and dated symbol mappings. It checks contract IDs against the existing daily archive only after selecting the previous session's volume leader.
+After discovery, the frozen [2019–2021 direction check](DIRECTION_CHECK_V2.md) runs once for the original-futures leads. It refuses to run if its rules file or the pinned discovery leads changed, and it stops unless the rebuilt inputs before 2019 reproduce discovery exactly. Results go to `data/v2/direction-<digest>/`.
+
+```powershell
+.\venv\Scripts\python.exe direction_v2.py "<sessions-folder>"
+```
+
+The discovery report is exploratory. Its original futures stop before 2019 and Bitcoin before 2022. All readers exclude later prices from analysis. The audit requires an uncompressed, chronologically ordered DBN v3 file with minute records, UTC timestamps and dated symbol mappings. It checks contract IDs against the existing daily archive only after selecting the previous session's volume leader.
 
 ## Daily universe
 
