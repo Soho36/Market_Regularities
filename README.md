@@ -6,6 +6,8 @@ Our first target is whether Nasdaq-100 futures (NQ) close above their open on a 
 
 ## Five-minute NQ discovery (v3)
 
+**[V3 results](V3_RESULTS.md)** · ES return was the only one of 18 features to pass both Holm corrections. It reduced pooled squared forecast error by 0.00506% and worsened forecasts in 2017 and 2018. We archived the lead without testing later periods.
+
 The [power plan](V3_POWER_PLAN.md) compares 5-, 15-, 30- and 60-minute forecasts with simulated outcomes. The [frozen protocol](RESEARCH_PROTOCOL_V3.md) and [input and code hashes](v3_discovery.lock.json) fix a five-minute NQ target and 18 tests across ES, YM and RTY. Each test adds one 15-minute observation to a baseline built from NQ itself, time of day and weekday. The last predictor minute ends five minutes before the forecast.
 
 V3 uses full Nasdaq sessions from June 7, 2010 through December 31, 2018 only. Annual forecasts train on earlier years within discovery. Later periods require a separate protocol. Full-session quality screening can exclude interrupted days. Overlapping predictor windows make adjacent observations dependent.
