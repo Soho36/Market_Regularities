@@ -1,0 +1,22 @@
+# V4 · Synthetic horizon selection
+
+Select a single time horizon before building any V4 historical outcomes or measuring predictive relationships. Use only synthetic panels for this comparison. The earlier discovery studies motivate the question. V3 showed that detection alone can reward very small moves.
+
+## Utility first
+
+Forecast the probability of a move in either direction from the window open. Always require at least 20 NQ ticks (five index points). This deliberately excludes small moves. Use a larger barrier when recent typical movement at the same clock time warrants it. This is a risk and research threshold, with no assumption that a trader can capture a threshold crossing.
+
+Require an observed **1% relative reduction in Brier loss** over a strong NQ-only forecast to advance. For example, an average squared probability error of 0.20 must fall to 0.198 or below. This corresponds to about a 4.5 percentage point RMS probability improvement for ideal nested forecasts at that loss. Both margins are provisional practical choices. Neither is a fee or profit estimate.
+
+## Synthetic comparison
+
+Compare 15, 30 and 60 minutes, with 24, 12 and 6 non-overlapping slots from 10:00 to 16:00 New York time. Five minutes was already the subject of V3. Use seed 410320 plus horizon and 1,000 independent panels per horizon, with paired scenarios within each panel. Use a 90-day warm-up followed by nine 250-day years of five-session weeks. The first two years supply initial training history.
+
+1. Model typical movement in ticks as 16 × √(h/15) at the middle of the session, multiplied by a U-shaped clock factor (up to 1.4) and exp of a persistent daily log-scale shock (AR coefficient 0.97, stationary SD 0.32). These are illustrative scenarios. Use the previous 60 days' mean latent log scale as a proxy for the historical rolling median adjustment, then round the predicted distance up to a tick with a floor of 20.
+2. Let p be the known baseline probability from a logistic curve of log typical movement relative to the barrier (width 0.5), plus an independent intraday shock of SD 0.35 on the logit. Write v = p(1−p). Generate 16 independent daily signs, constant across the day's slots. The true probability is p + a × v × first sign. Set a = √(s × mean(v) / mean(v²)), so the oracle relative reduction in expected Brier loss is s. The scenarios null, half, minimum and double mean s = 0%, 0.5%, 1% and 2%. For each slot use a common daily uniform draw with probability 0.25, otherwise a fresh uniform, to produce correlated binary events. Use the same uniforms for all four scenarios.
+3. For each evaluation year fit incremental probability adjustments using earlier years only. Take one ridge-regularized logistic score step around the known p for all 16 signs and clip the linearized probabilities to [0,1]. Fit a slot frequency benchmark on the earlier years. Pool paired losses by calendar week. Compare both one-sided 95% lower bounds using circular four- and eight-week blocks (999 draws per block size for design, 9,999 for the actual study). Use common bootstrap weights across panels, independent of their outcomes. Detection requires both bounds above zero. Advancement additionally requires ≥1% observed improvement, at least five of seven positive annual gains and lower pooled baseline loss than the slot benchmark.
+4. This is a sensitivity analysis. The known baseline, sign features, synthetic calendar and one-step fits simplify estimation, liquidity, missing sessions and the historical feedback from realized thresholds. Rejection frequencies are conditional on this scenario. They do not establish achievable market performance or validate the actual model's false-positive rate. At the minimum oracle improvement, fitting error and sampling noise can make passing the practical gate uncommon even with high power to detect a positive gain.
+
+## Decision rule
+
+Require the synthetic floor to bind in at most half the evaluation windows, so the adaptive barrier is meaningful for a majority of observations. Require null detection ≤6.5% and detection at the minimum oracle improvement ≥80%. Of the eligible horizons choose the one with the highest detection rate at half the minimum effect, favoring longer windows within two percentage points of the best. This balances typical move size with sensitivity to modest improvements. If none qualify, stop before historical discovery. Report all four scenarios and both detection and advancement probabilities.

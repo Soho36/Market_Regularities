@@ -4,6 +4,20 @@ We want to measure how often a market outcome occurs after an observable conditi
 
 Our first target is whether Nasdaq-100 futures (NQ) close above their open on a UTC calendar day. The forecast cutoff is 00:00 UTC at the start of that day. The three stocks in [config/daily.toml](config/daily.toml) remain a separate download test.
 
+## Probability of a large NQ move (v4)
+
+The [V4 protocol](RESEARCH_PROTOCOL_V4.md) asks whether ES and YM together improve the probability forecast of a move in either direction over 30 minutes. The distance is at least five NQ points and scales with recent movement at the same clock time. The [design plan](V4_POWER_PLAN.md) and [simulation table](v4_power.csv) explain why this horizon was selected using synthetic observations. Only one historical comparison is registered, with all evaluation forecasts in 2012–2018 and earlier training beginning in 2010.
+
+The protocol, code and [lock](v4_discovery.lock.json) are published together before historical discovery. For an offline replay from the Git checkout, use the same local discovery-only V3 audit described below. The command checks the published lock, source and archive hashes before reading the calendar. No download is needed. The synthetic comparison can be reproduced separately with `v4_power.py`, which rewrites `v4_power.csv` in the current directory.
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '1'
+$protocolCommit = git log --diff-filter=A -1 --format=%H -- v4_discovery.lock.json
+.\venv\Scripts\python.exe run_v4.py "data/v3/audit-54df9958231b" --protocol-commit $protocolCommit
+```
+
+Outputs under `data/v4/discovery-<digest>/` include an offline report, calendar, paired forecasts, annual Brier scores, coverage, calibration and reproducibility records. Keep row-level inputs and outputs local. Publish aggregate conclusions separately and keep observations from 2019 onward out of this run.
+
 ## Five-minute NQ discovery (v3)
 
 **[V3 results](V3_RESULTS.md)** · ES return was the only one of 18 features to pass both Holm corrections. It reduced pooled squared forecast error by 0.00506% and worsened forecasts in 2017 and 2018. We archived the lead without testing later periods.

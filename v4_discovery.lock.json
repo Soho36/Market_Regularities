@@ -1,0 +1,29 @@
+{
+  "frozen_at_utc": "2026-12-21T23:12:28.700387+00:00",
+  "stage": "discovery",
+  "horizon": 30,
+  "end_exclusive": "2019-01-01",
+  "audit": {
+    "manifest.json": "e6721d248a072dce0336f515283947bf2f16e27093242830c32df7e4dd3456ba",
+    "minutes.parquet": "044f6bf53deae36cb26c92fa4c05c0052fc6073a6adb820c6c0c6f1499166ce6",
+    "audit.csv": "44c7b477445130af21b3a6b07defbc761011d1208ebdec982ee3b55efe14283f"
+  },
+  "files": {
+    "RESEARCH_PROTOCOL_V4.md": "1deed6b1cdb967193a7801006e5615096d8bd01416c34ca2b471855415d21205",
+    "V4_POWER_PLAN.md": "0db9b9f6af0ec521f6e867f7576f7f2f48043835d15c3dc6b14f021287225c51",
+    "v4_power.csv": "3b24f87ff7c6708b16907a42d83742d90979d2fbb0f5b4840b5423666d310aed",
+    "run_v4.py": "c3e167cb52372d1ccc2a97eb8944e7600ec2f0658519628505e1ab4435717ec4",
+    "v4_power.py": "b66fae02d74c2472aac5a0f41eec73930fa87b31f63d925465356da20c6b49b3",
+    "v4_calendar.py": "513f2b9a91da3e398abafde93a79073a88ca31c24303e6ddfbdd212b0d5863bc",
+    "v4_models.py": "6b4750eb171a2e24113219d9273a1502c04c74033d8fbc76185051233e642fc0",
+    "v4_scores.py": "722c75c83e418a22e338f1dc5bd4cd46c35ab400ea39caf5a45e6321d443c0c4",
+    "v4_report.py": "4098a8fad54e00523bcc41f2ea70ea0bdebaecf113debf289db1b8505f074494",
+    "v2_report.py": "d8707a4b2a99a518147a89f7009f6bbf68db46497be354501847ace930e7802d",
+    "v3_design.py": "78b6ab6e1387a829105708b34bebc6a6423c9c05d5ce5a96bec95bf27094e42d",
+    "v3_features.py": "99cd8c4a1d6090fc741d330f7ab94e6d6b59d0646a81ec65003a35b44c499aa6",
+    "discovery_stats.py": "7d56573b9bffb9d83fd2a546223199195aff18da104494b00ed28b1c0c49d6cb",
+    "features.py": "7c1ebc28ef0cc1158f0dc6d1f99f20e89a0a6fdfd0608987bd35e893fd152868",
+    "staging.py": "6730e165bdd48ac61ac51229ad07d9fc889d475d4bd3cd6fe1981868b64edddc",
+    "requirements.txt": "16b2b81a9efc159b475a947ee315a4190db34cf8c2e12062b9bef653bbfb2335"
+  }
+}
