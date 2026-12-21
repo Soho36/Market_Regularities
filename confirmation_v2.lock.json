@@ -1,0 +1,23 @@
+{
+  "frozen_at_utc": "2026-12-21T01:14:43.065756+00:00",
+  "survivors": {
+    "v2/GLBX.MDP3/HG.v.0/upper_wick/1": 1
+  },
+  "files": {
+    "CONFIRMATION_V2.md": "97047b315824b4d780b3c6c2d5590918684f95446c68d41e2d919add550575d0",
+    "DIRECTION_CHECK_V2.md": "4ade2ed6c37d664fda81781fd077f3fc556b6314b7a5ff88ac9c1a660c3b8829",
+    "RESEARCH_PROTOCOL_V2.md": "cc78a5f04ae7052c3675c6aec05a003468661069bd8aefdec2a23323bfa52ef5",
+    "confirmation_v2.py": "fb7633925cdf7f3e8a3ac2bfa8c2cdabdadce33760847d3a8b3b11b0953c50d5",
+    "direction_v2.py": "e3f5254854d75fbfb887dd9975d7597fa3fe4fd1084f8bcd3d386e80eb20f303",
+    "run_v2.py": "5d5725801313cfc02396344331e24c928dcedd7bf181bdbce5fb2a97e1835ff7",
+    "v2_stats.py": "8e82019f42cfe4f91549ab0c0acf36ca1cd1aeaeb83035be614b84672ffe6181",
+    "v2_calendar.py": "22b898211c6468c5262ad422d65243c7979d0ac8989a0036907df09db5cca45e",
+    "features.py": "7c1ebc28ef0cc1158f0dc6d1f99f20e89a0a6fdfd0608987bd35e893fd152868",
+    "nq_sessions.py": "d22ff9df83cb49cd09b7d2aabb7f0faac258b4e85791e8e69df6f2c881092918",
+    "feature_plan.py": "46e3e9b07b6bc4a1972c36bcbb451cd84f4a99a15efb099f1267cfbf239ba78a",
+    "build_features.py": "93de3d9863bd7cefa82e6e3b176d81b8fbab1db091fd952221c2948f88cc6de7",
+    "config/feature_plan_v1.toml": "bffdf2c9af51223d345b773ab6c8df6643e3a9e1430d0cf70de9bd548c20ca2d",
+    "config/futures.toml": "4ae28ef47e30107fa32227a4e278e08faccfe3b47aa7607ccd20966196cbfc3e",
+    "requirements.txt": "16b2b81a9efc159b475a947ee315a4190db34cf8c2e12062b9bef653bbfb2335"
+  }
+}

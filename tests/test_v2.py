@@ -136,7 +136,7 @@ class CalibrationTests(unittest.TestCase):
 
     def test_fixed_b_reference(self):
         # Kiefer and Vogelsang (2005) Bartlett 97.5% polynomial in b = (lags + 1) / weeks.
-        for weeks, lags in [(100, 4), (150, 4), (320, 4), (156, 8)]:
+        for weeks, lags in [(100, 4), (150, 4), (320, 4), (156, 8), (157, 4), (157, 8)]:
             b = (lags + 1) / weeks
             published = 1.96 + 2.9694*b + .4160*b*b - .5324*b**3
             self.assertAlmostEqual(critical(.05, weeks, lags), published, delta=.01)

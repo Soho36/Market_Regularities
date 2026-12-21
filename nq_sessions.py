@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import struct
 from pathlib import Path
 
 import databento as db
@@ -15,14 +16,29 @@ from feature_plan import SYNC
 from staging import staging_directory
 
 STOP = pd.Timestamp("2022-01-01", tz="UTC")
+CONFIRM_END = pd.Timestamp("2025-01-01", tz="UTC")
 START = pd.Timestamp("2010-06-07", tz="UTC")
 MINUTE = 60_000_000_000
 ROOT = SYNC.parent.parent / "v2"
 PRICES = ["open", "high", "low", "close"]
 
 
-def read_prefix(path):
-    """Use only the sorted discovery prefix of the uncompressed DBN v3 file."""
+def bounded_records(records, end):
+    """Scan only timestamps up to the boundary, then expose the strictly earlier prefix."""
+    if end not in (STOP, CONFIRM_END):
+        raise ValueError("Unsupported cutoff")
+    raw = memoryview(records).cast("B")
+    offset = records.dtype.fields["ts_event"][1]
+    timestamp = struct.Struct("<Q").unpack_from
+    boundary = end.value
+    for i, pos in enumerate(range(offset, len(raw), records.dtype.itemsize)):
+        if timestamp(raw, pos)[0] >= boundary:
+            return records[:i]
+    return records
+
+
+def read_prefix(path, end=STOP):
+    """Use only the specified sorted prefix of the uncompressed DBN v3 file."""
     with path.open("rb") as file:
         header = file.read(8)
     if header[:4] != b"DBN\x03":
@@ -31,18 +47,19 @@ def read_prefix(path):
     with store.reader:
         meta = store.metadata
         if (meta.dataset != "GLBX.MDP3" or str(meta.schema) != "ohlcv-1m" or meta.ts_out
-                or store.symbols != ["NQ.FUT"] or store.start > START or store.end < STOP):
-            raise ValueError("Expected the NQ.FUT one-minute archive covering discovery")
+                or store.symbols != ["NQ.FUT"] or store.start > START or store.end < end):
+            raise ValueError("Expected the NQ.FUT one-minute archive covering this stage")
         mappings = meta.mappings
     offset = 8 + int.from_bytes(header[4:], "little")
     dtype = np.dtype(dbn.OHLCVMsg._dtypes)
     if dtype.itemsize != 56 or (path.stat().st_size - offset) % dtype.itemsize:
         raise ValueError("Unexpected record size or truncated file")
-    # Binary search record timestamps only. No prices beyond discovery are decoded.
     records = np.memmap(path, dtype=dtype, mode="r", offset=offset)
-    data = records[:records["ts_event"].searchsorted(STOP.value)]
+    data = bounded_records(records, end)
     ts = data["ts_event"]
-    if (not len(ts) or ts[-1] >= STOP.value or (ts[1:] < ts[:-1]).any()
+    if end == CONFIRM_END and (not len(ts) or ts[-1] < (end - pd.Timedelta(days=1)).value):
+        raise ValueError("Minute archive ends before the last scheduled day")
+    if (not len(ts) or ts[-1] >= end.value or (ts[1:] < ts[:-1]).any()
             or (ts % MINUTE).any() or (data["length"] != 14).any()
             or (data["rtype"] != int(dbn.RType.OHLCV_1M)).any()):
         raise ValueError("Unsorted, off-grid or invalid minute record")
@@ -106,9 +123,9 @@ def choose(bars, schedule):
     return result
 
 
-def audit(path):
-    data, mappings = read_prefix(path)
-    schedule = mcal.get_calendar("NASDAQ").schedule(START.date(), (STOP - pd.Timedelta(days=1)).date())
+def build_sessions(path, end):
+    data, mappings = read_prefix(path, end)
+    schedule = mcal.get_calendar("NASDAQ").schedule(START.date(), (end - pd.Timedelta(days=1)).date())
     schedule = schedule[schedule.market_close - schedule.market_open == pd.Timedelta(minutes=390)].copy()
     schedule.index = schedule.index.tz_localize("UTC").rename("day")
     flags = json.loads(path.with_name("condition.json").read_text(encoding="utf-8"))
@@ -118,20 +135,25 @@ def audit(path):
     result = choose(bars, schedule)
     # Compare to v1 only after selection. These IDs never enter the choice.
     daily = pd.read_parquet(SYNC.parent / "futures.parquet", columns=["ts_event", "instrument_id"],
-                            filters=[("symbol", "==", "NQ.v.0"), ("ts_event", "<", STOP)])
+                            filters=[("symbol", "==", "NQ.v.0"), ("ts_event", "<", end)])
     result["daily_id"] = result.day.map(daily.set_index("ts_event").instrument_id)
     ok = result[result.status.eq("ok")]
-    if ok.empty or result.day.ge(STOP).any() or not ok.selection_day.lt(ok.day).all():
-        raise ValueError("Invalid discovery sessions")
-    digest = hashlib.sha256(Path(__file__).read_bytes())
+    if ok.empty or result.day.ge(end).any() or not ok.selection_day.lt(ok.day).all():
+        raise ValueError("Invalid sessions")
+    digest = hashlib.sha256(Path(__file__).read_text(encoding="utf-8").encode())
     digest.update(data)
     content = result.to_csv(index=False, lineterminator="\n").encode()
     digest.update(content)
     manifest = dict(digest=digest.hexdigest(), session_hash=hashlib.sha256(content).hexdigest(),
-                    end_exclusive=str(STOP.date()), records=len(data),
+                    end_exclusive=str(end.date()), records=len(data),
                     sessions=len(result), status=result.status.value_counts().to_dict(),
                     switches=int(result.roll.sum()), both_ids=int(ok.daily_id.notna().sum()),
                     same_daily_id=int(ok.instrument_id.eq(ok.daily_id).sum()))
+    return result, manifest
+
+
+def audit(path):
+    result, manifest = build_sessions(path, STOP)
     dest = ROOT / ("sessions-" + manifest["digest"][:12])
     ROOT.mkdir(exist_ok=True, parents=True)
     if not dest.exists():

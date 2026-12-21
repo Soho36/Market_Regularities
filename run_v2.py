@@ -114,8 +114,8 @@ def run(folder):
     for name in (PROTOCOL.name, "nq_sessions.py", "v2_calendar.py", "features.py", "v2_stats.py",
                  "discovery_stats.py", "run_v2.py", "simulate_power.py", "calibration_v2.py"):
         digest.update((HERE / name).read_text(encoding="utf-8").encode())
-    power = (ROOT / "power.csv").read_bytes()
-    calibration = (ROOT / "calibration.csv").read_bytes()
+    power = (ROOT / "power.csv").read_text(encoding="utf-8").encode()
+    calibration = (ROOT / "calibration.csv").read_text(encoding="utf-8").encode()
     digest.update(power + calibration)
     audit = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     digest.update(audit["digest"].encode())

@@ -23,10 +23,25 @@ Under `data/v2/`, the audit saves a contract and exclusion log plus one row per 
 After discovery, the frozen [2019–2021 direction check](DIRECTION_CHECK_V2.md) runs once for the original-futures leads. It refuses to run if its rules file or the pinned discovery leads changed, and it stops unless the rebuilt inputs before 2019 reproduce discovery exactly. Results go to `data/v2/direction-<digest>/`.
 
 ```powershell
-.\venv\Scripts\python.exe direction_v2.py "<sessions-folder>"
+.\venv\Scripts\python.exe direction_v2.py "<sessions-folder>" --discovery "<discovery-folder>"
 ```
 
 The discovery report is exploratory. Its original futures stop before 2019 and Bitcoin before 2022. All readers exclude later prices from analysis. The audit requires an uncompressed, chronologically ordered DBN v3 file with minute records, UTC timestamps and dated symbol mappings. It checks contract IDs against the existing daily archive only after selecting the previous session's volume leader.
+
+## Copper confirmation (v2)
+
+The [review log](V2_REVIEW_FIXES.md) describes the verification and reporting fixes. The [weekly placebo](CALIBRATION_NOTES_V2.md) uses pre-2019 observations and leaves the historical selection unchanged. See [the frozen rules](CONFIRMATION_V2.md) and [the implementation hashes](confirmation_v2.lock.json) for the copper-only 2022–2024 evaluation.
+
+Use the archive and three matching historical directories from the preceding steps.
+
+```powershell
+.\venv\Scripts\python.exe confirmation_v2.py "<archive.dbn>" "<sessions-folder>" "<discovery-folder>" "<direction-folder>"
+.\venv\Scripts\python.exe confirmation_report.py
+```
+
+The first invocation verifies the prior stages and creates an exclusive start record before evaluating. Later calls verify and reuse `data/v2/confirmation-2022-2024/`. An interrupted run leaves a start record. Investigate it before any recovery. Preserve the receipt and outputs. The confirmation command has no holdout option.
+
+The report command reads the saved results only. The 2022–2024 evaluation failed the required eight-lag check. See the [outcome and safeguards](V2_REVIEW_FIXES.md). No v2 candidate advances to the final period.
 
 ## Daily universe
 

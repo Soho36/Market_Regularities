@@ -9,7 +9,7 @@ import pandas as pd
 from build_features import KEY, PLAN, registry, read_toml
 from feature_plan import CONFIG, SYNC
 from features import calculate, PRICES
-from nq_sessions import START, STOP
+from nq_sessions import START, STOP, CONFIRM_END
 
 ENDS = {"futures": pd.Timestamp("2019-01-01", tz="UTC"), "bitcoin": STOP}
 BASE = ["constant", "tue", "wed", "thu", "fri", "last", "five", "range", "body", "log_scale"]
@@ -17,10 +17,10 @@ HOUR = pd.Timedelta(hours=1)
 DAY = pd.Timedelta(days=1)
 
 
-def targets(frame):
+def targets(frame, *, end=STOP):
     """Controls are strictly lagged. Keep each missing scheduled position explicit."""
     df = frame.set_index("day").sort_index()
-    if (df.empty or not df.index.is_unique or df.index.max() >= STOP
+    if (end not in (STOP, CONFIRM_END) or df.empty or not df.index.is_unique or df.index.max() >= end
             or not df.market_close.sub(df.market_open).eq(pd.Timedelta(minutes=390)).all()
             or not df.market_open.dt.normalize().eq(df.index).all()
             or not df.market_open.dt.tz_convert("America/New_York").dt.strftime("%H:%M").eq("09:30").all()
@@ -49,16 +49,21 @@ def targets(frame):
     return out.reset_index()
 
 
-def source_data(source):
+def source_data(source, *, end=None, symbol=None):
+    if end is None:
+        end = ENDS[source]
+    if end > STOP and (end != CONFIRM_END or source != "futures" or symbol != "HG.v.0"):
+        raise ValueError("Only copper may enter confirmation")
+    subset = [] if symbol is None else [("symbol", "==", symbol)]
     start = pd.Timestamp(read_toml(CONFIG / f"{source}.toml")["start"], tz="UTC")
-    stop = ENDS[source] - DAY
+    stop = end - DAY
     grid = pd.read_parquet(
         SYNC / "source_calendar.parquet",
-        filters=[("source_file", "==", source), ("source_day", ">=", start), ("source_day", "<", stop)],
+        filters=subset + [("source_file", "==", source), ("source_day", ">=", start), ("source_day", "<", stop)],
         columns=KEY + ["source_day", "day_type", "status", "contract_changed", "available_at"])
     price = pd.read_parquet(
         SYNC.parent / f"{source}.parquet",
-        filters=[("ts_event", ">=", start), ("ts_event", "<", stop)],
+        filters=subset + [("ts_event", ">=", start), ("ts_event", "<", stop)],
         columns=KEY + ["ts_event", "instrument_id"] + PRICES).rename(columns={"ts_event": "source_day"})
     joined = grid.merge(price, how="outer", on=KEY + ["source_day"], validate="one_to_one")
     observed = ~joined.status.isin(["missing", "outside_history"])
